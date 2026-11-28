@@ -203,7 +203,7 @@ export function getPriceHistoryRun(symbols: string[]) {
 }
 
 export function canFetchPriceHistory() {
-	return env.ALPHAVANTAGE_KEY.trim().length > 0;
+	return !!env.ALPHAVANTAGE_KEY?.trim();
 }
 
 function getCache(symbol: string) {
@@ -238,6 +238,7 @@ function markCache(symbol: string, status: CacheStatus['status'], rowCount: numb
 }
 
 async function fetchWeeklyAdjustedPrices(symbol: string) {
+	if (!env.ALPHAVANTAGE_KEY) return { ok: false as const, error: 'ALPHAVANTAGE_KEY is empty' };
 	const url = new URL(apiUrl);
 	url.searchParams.set('function', sourceFunction);
 	url.searchParams.set('symbol', symbol);
