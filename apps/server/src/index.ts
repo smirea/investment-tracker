@@ -14,29 +14,8 @@ const server = Bun.serve({
 	async fetch(request) {
 		const url = new URL(request.url);
 
-		if (url.pathname === '/api/dashboard/status') {
-			try {
-				return Response.json(buildDashboardStatus(url));
-			} catch (error) {
-				console.error(error);
-				return Response.json(
-					{ ok: false, error: error instanceof Error ? error.message : String(error) },
-					{ status: 500 },
-				);
-			}
-		}
-
-		if (url.pathname === '/api/dashboard') {
-			try {
-				return Response.json(await buildDashboard(url));
-			} catch (error) {
-				console.error(error);
-				return Response.json(
-					{ ok: false, error: error instanceof Error ? error.message : String(error) },
-					{ status: 500 },
-				);
-			}
-		}
+		if (url.pathname === '/api/dashboard/status') return respond(() => buildDashboardStatus(url));
+		if (url.pathname === '/api/dashboard') return respond(() => buildDashboard(url));
 
 		if (url.pathname.startsWith('/api/')) {
 			return Response.json({ ok: false, error: 'Not found' }, { status: 404 });
@@ -45,6 +24,15 @@ const server = Bun.serve({
 		return staticFile(url.pathname);
 	},
 });
+
+async function respond(build: () => unknown) {
+	try {
+		return Response.json(await build());
+	} catch (error) {
+		console.error(error);
+		return Response.json({ ok: false, error: error instanceof Error ? error.message : String(error) }, { status: 500 });
+	}
+}
 
 async function staticFile(pathname: string) {
 	const path = pathname === '/' ? '/index.html' : pathname;

@@ -24,9 +24,6 @@ sqlite.exec(`
 		PRIMARY KEY (symbol, date)
 	);
 
-	CREATE INDEX IF NOT EXISTS weekly_adjusted_prices_symbol_date_idx
-		ON weekly_adjusted_prices (symbol, date);
-
 	CREATE TABLE IF NOT EXISTS symbol_cache (
 		symbol TEXT PRIMARY KEY,
 		last_fetch_at TEXT,

@@ -1,3 +1,21 @@
+import type {
+	PriceHistoryReadiness,
+	PriceHistoryRun,
+	OptionKind,
+	OptionSide,
+	CsvTransactionRow,
+	Match,
+	MatchedTrade,
+	ComparisonMetric,
+	TradeRow,
+	DashboardSummary,
+	OptionSummary,
+	TotalSummary,
+	ChartPoint,
+	DashboardResponse,
+	DashboardStatusResponse,
+	TaxSettings,
+} from '@repo/shared/dashboard';
 import { parse } from 'csv-parse/sync';
 import { readdirSync, readFileSync } from 'node:fs';
 
@@ -7,9 +25,6 @@ import {
 	getPriceHistoryReadiness,
 	getPriceHistoryRun,
 	getPriceHistory,
-	type CacheStatus,
-	type PriceHistoryReadiness,
-	type PriceHistoryRun,
 	type PriceHistory,
 	type PricePoint,
 } from './marketData';
@@ -54,8 +69,6 @@ type StockTransaction = {
 };
 
 type OptionAction = 'Buy to Open' | 'Sell to Close' | 'Sell to Open' | 'Buy to Close' | 'Expired';
-type OptionSide = 'long' | 'short';
-type OptionKind = 'call' | 'put';
 
 type OptionTransaction = {
 	id: string;
@@ -74,32 +87,6 @@ type OptionTransaction = {
 	expirationDate: string;
 	strike: number;
 };
-
-export type CsvTransactionRow = {
-	id: string;
-	file: string;
-	line: number;
-	date?: string;
-	rawDate: string;
-	action: string;
-	symbol: string;
-	description: string;
-	quantity?: number;
-	price?: number;
-	fees?: number;
-	amount?: number;
-	assetType: 'stock' | 'option' | 'cash' | 'transfer' | 'other';
-	underlyingSymbol?: string;
-	optionKind?: OptionKind;
-	expirationDate?: string;
-	strike?: number;
-	filterSymbol?: string;
-	openPosition?: boolean;
-	assumedCloseDate?: string;
-	pricedDate?: string;
-	analysis?: TradeRow;
-};
-
 type Lot = {
 	buyId: string;
 	date: string;
@@ -117,163 +104,8 @@ type OptionLot = {
 	amountPerContract: number;
 };
 
-type Match = {
-	buyId: string;
-	buyDate: string;
-	quantity: number;
-	costBasis: number;
-	proceeds?: number;
-	returnBasis?: number;
-};
-
-type MatchedTrade = {
-	id: string;
-	assetType: 'stock' | 'option';
-	date: string;
-	action: string;
-	symbol: string;
-	underlyingSymbol?: string;
-	description: string;
-	quantity: number;
-	matchedQuantity: number;
-	unmatchedQuantity: number;
-	soldPrice: number;
-	proceeds: number;
-	matchedProceeds?: number;
-	costBasis?: number;
-	actualPnl?: number;
-	actualReturnPct?: number;
-	earliestBuyDate?: string;
-	latestBuyDate?: string;
-	holdingDays?: number;
-	optionSide?: OptionSide;
-	optionKind?: OptionKind;
-	expirationDate?: string;
-	strike?: number;
-	openPosition?: boolean;
-	assumedCloseDate?: string;
-	pricedDate?: string;
-	matches: Match[];
-};
-
-export type ComparisonMetric = {
-	targetDate: string;
-	price: number;
-	pnl: number;
-	returnPct: number;
-	deltaPnl: number;
-	deltaReturnPct: number;
-	taxAmount: number;
-	shortTermGain: boolean;
-};
-
-export type TradeRow = MatchedTrade & {
-	grossActualPnl?: number;
-	taxAmount?: number;
-	shortTermGain: boolean;
-	marketPnl?: number;
-	marketReturnPct?: number;
-	later: Record<string, ComparisonMetric | null>;
-	earlier: Record<string, ComparisonMetric | null>;
-};
-
-export type DashboardSummary = {
-	tradeCount: number;
-	analyzedTradeCount: number;
-	totalCostBasis: number;
-	actualPnl: number;
-	actualReturnPct?: number;
-	marketPnl?: number;
-	marketReturnPct?: number;
-	beatMarket?: boolean;
-	beatMarketBy?: number;
-	timingVerdict: 'earlier' | 'later' | 'actual' | 'insufficient';
-	timingDeltaPnl?: number;
-	timingDeltaReturnPct?: number;
-	earlierAverageDeltaPnl?: number;
-	laterAverageDeltaPnl?: number;
-};
-
-export type OptionSummary = {
-	tradeCount: number;
-	analyzedTradeCount: number;
-	winners: number;
-	losers: number;
-	flat: number;
-	longTrades: number;
-	shortTrades: number;
-	callTrades: number;
-	putTrades: number;
-	totalCostBasis: number;
-	grossPnl: number;
-	taxAmount: number;
-	netPnl: number;
-	returnPct?: number;
-	winRate?: number;
-	positive?: boolean;
-};
-
-export type TotalSummary = {
-	analyzedTradeCount: number;
-	totalCostBasis: number;
-	grossPnl: number;
-	taxAmount: number;
-	netPnl: number;
-	returnPct?: number;
-	positive?: boolean;
-};
-
-export type ChartPoint = {
-	date: string;
-	actualReturnPct: number;
-	marketReturnPct: number;
-};
-
-export type DashboardResponse = {
-	ok: true;
-	generatedAt: string;
-	csvFiles: string[];
-	symbols: string[];
-	selectedSymbols: string[];
-	marketSymbol: string;
-	taxes: TaxSettings;
-	cache: CacheStatus[];
-	summary: DashboardSummary;
-	optionSummary: OptionSummary;
-	totalSummary: TotalSummary;
-	chart: ChartPoint[];
-	trades: TradeRow[];
-	transactions: CsvTransactionRow[];
-	horizons: typeof horizons;
-};
-
-export type DashboardStatusResponse = {
-	ok: true;
-	generatedAt: string;
-	csvFiles: string[];
-	symbols: string[];
-	selectedSymbols: string[];
-	marketSymbol: string;
-	requiredSymbols: string[];
-	priceData: PriceHistoryReadiness[];
-	activeFetch?: PriceHistoryRun;
-	readyCount: number;
-	totalCount: number;
-	missingSymbols: string[];
-	refreshingSymbols: string[];
-	blockedSymbols: PriceHistoryReadiness[];
-	tasks: string[];
-	done: boolean;
-	canFetch: boolean;
-};
-
-export type TaxSettings = {
-	enabled: boolean;
-	shortTermRate: number;
-	longTermRate: number;
-};
-
-export async function buildDashboard(url: URL): Promise<DashboardResponse> {
+// The trades and symbols a request covers, shared by the dashboard and its price data status.
+function loadSelection(url: URL) {
 	const taxes = getTaxSettings(url);
 	const { files, transactions, stockTransactions, optionTransactions } = readTransactions();
 	const stockMatches = matchTrades(stockTransactions);
@@ -286,12 +118,40 @@ export async function buildDashboard(url: URL): Promise<DashboardResponse> {
 	const optionSymbols = [...new Set(matchedOptionTrades.map(trade => trade.underlyingSymbol).filter(isDefinedString))];
 	const symbols = [...new Set([...stockSymbols, ...optionSymbols])].sort();
 	const selectedSymbols = getSelectedSymbols(url, symbols);
+	const requiredSymbols = requiredSymbolsFor(selectedSymbols, stockSymbols);
+
+	return {
+		taxes,
+		files,
+		transactions,
+		matchedStockTrades,
+		matchedOptionTrades,
+		assumedCloseDate,
+		eligibleOpenLots,
+		symbols,
+		selectedSymbols,
+		requiredSymbols,
+	};
+}
+
+export async function buildDashboard(url: URL): Promise<DashboardResponse> {
+	const {
+		taxes,
+		files,
+		transactions,
+		matchedStockTrades,
+		matchedOptionTrades,
+		assumedCloseDate,
+		eligibleOpenLots,
+		symbols,
+		selectedSymbols,
+		requiredSymbols,
+	} = loadSelection(url);
 	const selectedStockTrades = matchedStockTrades.filter(trade => selectedSymbols.includes(trade.symbol));
 	const selectedOpenStockLots = eligibleOpenLots.filter(lot => selectedSymbols.includes(lot.symbol));
 	const selectedOptionTrades = matchedOptionTrades.filter(
 		trade => trade.underlyingSymbol && selectedSymbols.includes(trade.underlyingSymbol),
 	);
-	const requiredSymbols = requiredSymbolsFor(selectedSymbols, stockSymbols);
 	const cache = await ensurePriceHistory(requiredSymbols);
 	const history = getPriceHistory(requiredSymbols);
 	const openStockTrades = taxes.enabled ? [] : buildOpenStockTrades(selectedOpenStockLots, history, assumedCloseDate);
@@ -324,19 +184,7 @@ export async function buildDashboard(url: URL): Promise<DashboardResponse> {
 }
 
 export function buildDashboardStatus(url: URL): DashboardStatusResponse {
-	const taxes = getTaxSettings(url);
-	const { files, stockTransactions, optionTransactions } = readTransactions();
-	const stockMatches = matchTrades(stockTransactions);
-	const matchedStockTrades = stockMatches.trades;
-	const matchedOptionTrades = matchOptions(optionTransactions);
-	const assumedCloseDate = currentWeekWednesday();
-	const eligibleOpenLots = stockMatches.openLots.filter(lot => lot.date <= assumedCloseDate);
-	const openStockSymbols = taxes.enabled ? [] : eligibleOpenLots.map(lot => lot.symbol);
-	const stockSymbols = [...new Set([...matchedStockTrades.map(trade => trade.symbol), ...openStockSymbols])].sort();
-	const optionSymbols = [...new Set(matchedOptionTrades.map(trade => trade.underlyingSymbol).filter(isDefinedString))];
-	const symbols = [...new Set([...stockSymbols, ...optionSymbols])].sort();
-	const selectedSymbols = getSelectedSymbols(url, symbols);
-	const requiredSymbols = requiredSymbolsFor(selectedSymbols, stockSymbols);
+	const { files, symbols, selectedSymbols, requiredSymbols } = loadSelection(url);
 	const priceData = getPriceHistoryReadiness(requiredSymbols);
 	const activeFetch = getPriceHistoryRun(requiredSymbols);
 	const missingSymbols = priceData.filter(item => item.state === 'missing').map(item => item.symbol);
@@ -771,24 +619,17 @@ function enrichTrades(trades: MatchedTrade[], history: PriceHistory, taxes: TaxS
 		const symbolHistory = history[trade.symbol] ?? [];
 		const marketHistory = history[marketSymbol] ?? [];
 		const actual = compareActual(trade, taxes);
-		const later =
+		const compareShifted = (direction: 1 | -1) =>
 			trade.assetType === 'stock' && !trade.openPosition
 				? Object.fromEntries(
 						horizons.map(horizon => [
 							horizon.key,
-							compareHypothetical(trade, symbolHistory, horizon.months, 1, actual, taxes),
+							compareHypothetical(trade, symbolHistory, horizon.months, direction, actual, taxes),
 						]),
 					)
 				: emptyComparisons();
-		const earlier =
-			trade.assetType === 'stock' && !trade.openPosition
-				? Object.fromEntries(
-						horizons.map(horizon => [
-							horizon.key,
-							compareHypothetical(trade, symbolHistory, horizon.months, -1, actual, taxes),
-						]),
-					)
-				: emptyComparisons();
+		const later = compareShifted(1);
+		const earlier = compareShifted(-1);
 		const market = trade.assetType === 'stock' ? compareMarket(trade, marketHistory, taxes) : undefined;
 
 		return {
@@ -934,16 +775,12 @@ function summarize(trades: TradeRow[]): DashboardSummary {
 function summarizeOptions(trades: TradeRow[]): OptionSummary {
 	const optionTrades = trades.filter(trade => trade.assetType === 'option');
 	const analyzed = optionTrades.filter(trade => trade.costBasis && trade.actualPnl !== undefined);
-	const totalCostBasis = sum(analyzed.map(trade => trade.costBasis ?? 0));
-	const netPnl = sum(analyzed.map(trade => trade.actualPnl ?? 0));
-	const grossPnl = sum(analyzed.map(trade => trade.grossActualPnl ?? trade.actualPnl ?? 0));
-	const taxAmount = sum(analyzed.map(trade => trade.taxAmount ?? 0));
 	const winners = analyzed.filter(trade => (trade.actualPnl ?? 0) > 0).length;
 	const losers = analyzed.filter(trade => (trade.actualPnl ?? 0) < 0).length;
 
 	return {
 		tradeCount: optionTrades.length,
-		analyzedTradeCount: analyzed.length,
+		...summarizeTotal([], optionTrades),
 		winners,
 		losers,
 		flat: analyzed.length - winners - losers,
@@ -951,13 +788,7 @@ function summarizeOptions(trades: TradeRow[]): OptionSummary {
 		shortTrades: analyzed.filter(trade => trade.optionSide === 'short').length,
 		callTrades: analyzed.filter(trade => trade.optionKind === 'call').length,
 		putTrades: analyzed.filter(trade => trade.optionKind === 'put').length,
-		totalCostBasis,
-		grossPnl,
-		taxAmount,
-		netPnl,
-		returnPct: totalCostBasis > 0 ? netPnl / totalCostBasis : undefined,
 		winRate: analyzed.length > 0 ? winners / analyzed.length : undefined,
-		positive: analyzed.length > 0 ? netPnl >= 0 : undefined,
 	};
 }
 

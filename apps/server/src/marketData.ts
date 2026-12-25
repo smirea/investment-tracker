@@ -1,3 +1,4 @@
+import type { CacheStatus, PriceHistoryReadiness, PriceHistoryRun } from '@repo/shared/dashboard';
 import env from '@repo/shared/env';
 import { eq, inArray, sql } from 'drizzle-orm';
 
@@ -17,30 +18,6 @@ export type PricePoint = {
 };
 
 export type PriceHistory = Record<string, PricePoint[]>;
-
-export type CacheStatus = {
-	symbol: string;
-	status: 'cached' | 'fetched' | 'skipped' | 'error';
-	lastFetchAt?: string;
-	rowCount: number;
-	error?: string;
-};
-
-export type PriceHistoryReadiness = {
-	symbol: string;
-	state: 'ready' | 'missing' | 'refreshing' | 'blocked';
-	status?: CacheStatus['status'];
-	lastFetchAt?: string;
-	rowCount: number;
-	error?: string;
-};
-
-export type PriceHistoryRun = {
-	startedAt: string;
-	currentSymbol?: string;
-	completedSymbols: string[];
-	remainingSymbols: string[];
-};
 
 type AlphaVantageWeeklyResponse = {
 	'Weekly Adjusted Time Series'?: Record<
@@ -213,25 +190,17 @@ function getCache(symbol: string) {
 function markCache(symbol: string, status: CacheStatus['status'], rowCount: number, error?: string): CacheStatus {
 	const lastFetchAt = status === 'skipped' ? undefined : new Date().toISOString();
 
+	const values = {
+		lastFetchAt: lastFetchAt ?? null,
+		sourceFunction,
+		status,
+		error: error ?? null,
+		rowCount,
+	};
+
 	db.insert(symbolCache)
-		.values({
-			symbol,
-			lastFetchAt: lastFetchAt ?? null,
-			sourceFunction,
-			status,
-			error: error ?? null,
-			rowCount,
-		})
-		.onConflictDoUpdate({
-			target: symbolCache.symbol,
-			set: {
-				lastFetchAt: lastFetchAt ?? null,
-				sourceFunction,
-				status,
-				error: error ?? null,
-				rowCount,
-			},
-		})
+		.values({ symbol, ...values })
+		.onConflictDoUpdate({ target: symbolCache.symbol, set: values })
 		.run();
 
 	return { symbol, status, lastFetchAt, rowCount, error };

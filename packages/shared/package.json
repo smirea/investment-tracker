@@ -5,6 +5,7 @@
 	"exports": {
 		".": "./src/index.ts",
 		"./env": "./src/env.ts",
+		"./dashboard": "./src/dashboard.ts",
 		"./package.json": "./package.json"
 	},
 	"dependencies": {
