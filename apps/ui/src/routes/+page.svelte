@@ -1,179 +1,17 @@
 <script lang="ts">
+	import type {
+		CsvTransactionRow as TransactionRow,
+		ComparisonMetric,
+		DashboardResponse,
+		DashboardStatusResponse as DashboardProgress,
+		DashboardSummary,
+		OptionSummary,
+		TotalSummary,
+		ChartPoint,
+	} from '@repo/shared/dashboard';
 	import { onDestroy, onMount } from 'svelte';
 	import createLocalStorage, { type LocalStorage } from '$lib/createLocalStorage';
 
-	type Horizon = { key: string; label: string; months: number };
-	type ComparisonMetric = {
-		targetDate: string;
-		price: number;
-		pnl: number;
-		returnPct: number;
-		deltaPnl: number;
-		deltaReturnPct: number;
-		taxAmount: number;
-		shortTermGain: boolean;
-	};
-	type TradeRow = {
-		id: string;
-		assetType: 'stock' | 'option';
-		date: string;
-		action: string;
-		symbol: string;
-		underlyingSymbol?: string;
-		description: string;
-		quantity: number;
-		matchedQuantity: number;
-		unmatchedQuantity: number;
-		soldPrice: number;
-		proceeds: number;
-		costBasis?: number;
-		actualPnl?: number;
-		actualReturnPct?: number;
-		earliestBuyDate?: string;
-		latestBuyDate?: string;
-		holdingDays?: number;
-		grossActualPnl?: number;
-		taxAmount?: number;
-		shortTermGain: boolean;
-		optionSide?: 'long' | 'short';
-		optionKind?: 'call' | 'put';
-		expirationDate?: string;
-		strike?: number;
-		openPosition?: boolean;
-		assumedCloseDate?: string;
-		pricedDate?: string;
-		marketPnl?: number;
-		marketReturnPct?: number;
-		later: Record<string, ComparisonMetric | null>;
-		earlier: Record<string, ComparisonMetric | null>;
-	};
-	type TransactionRow = {
-		id: string;
-		file: string;
-		line: number;
-		date?: string;
-		rawDate: string;
-		action: string;
-		symbol: string;
-		description: string;
-		quantity?: number;
-		price?: number;
-		fees?: number;
-		amount?: number;
-		assetType: 'stock' | 'option' | 'cash' | 'transfer' | 'other';
-		underlyingSymbol?: string;
-		optionKind?: 'call' | 'put';
-		expirationDate?: string;
-		strike?: number;
-		filterSymbol?: string;
-		openPosition?: boolean;
-		assumedCloseDate?: string;
-		pricedDate?: string;
-		analysis?: TradeRow;
-	};
-	type DashboardSummary = {
-		tradeCount: number;
-		analyzedTradeCount: number;
-		totalCostBasis: number;
-		actualPnl: number;
-		actualReturnPct?: number;
-		marketPnl?: number;
-		marketReturnPct?: number;
-		beatMarket?: boolean;
-		beatMarketBy?: number;
-		timingVerdict: 'earlier' | 'later' | 'actual' | 'insufficient';
-		timingDeltaPnl?: number;
-		timingDeltaReturnPct?: number;
-		earlierAverageDeltaPnl?: number;
-		laterAverageDeltaPnl?: number;
-	};
-	type OptionSummary = {
-		tradeCount: number;
-		analyzedTradeCount: number;
-		winners: number;
-		losers: number;
-		flat: number;
-		longTrades: number;
-		shortTrades: number;
-		callTrades: number;
-		putTrades: number;
-		totalCostBasis: number;
-		grossPnl: number;
-		taxAmount: number;
-		netPnl: number;
-		returnPct?: number;
-		winRate?: number;
-		positive?: boolean;
-	};
-	type TotalSummary = {
-		analyzedTradeCount: number;
-		totalCostBasis: number;
-		grossPnl: number;
-		taxAmount: number;
-		netPnl: number;
-		returnPct?: number;
-		positive?: boolean;
-	};
-	type ChartPoint = {
-		date: string;
-		actualReturnPct: number;
-		marketReturnPct: number;
-	};
-	type CacheStatus = {
-		symbol: string;
-		status: 'cached' | 'fetched' | 'skipped' | 'error';
-		lastFetchAt?: string;
-		rowCount: number;
-		error?: string;
-	};
-	type PriceDataStatus = {
-		symbol: string;
-		state: 'ready' | 'missing' | 'refreshing' | 'blocked';
-		status?: CacheStatus['status'];
-		lastFetchAt?: string;
-		rowCount: number;
-		error?: string;
-	};
-	type DashboardProgress = {
-		ok: true;
-		generatedAt: string;
-		csvFiles: string[];
-		symbols: string[];
-		selectedSymbols: string[];
-		marketSymbol: string;
-		requiredSymbols: string[];
-		priceData: PriceDataStatus[];
-		activeFetch?: {
-			startedAt: string;
-			currentSymbol?: string;
-			completedSymbols: string[];
-			remainingSymbols: string[];
-		};
-		readyCount: number;
-		totalCount: number;
-		missingSymbols: string[];
-		refreshingSymbols: string[];
-		blockedSymbols: PriceDataStatus[];
-		tasks: string[];
-		done: boolean;
-		canFetch: boolean;
-	};
-	type DashboardResponse = {
-		ok: true;
-		generatedAt: string;
-		csvFiles: string[];
-		symbols: string[];
-		selectedSymbols: string[];
-		marketSymbol: string;
-		cache: CacheStatus[];
-		summary: DashboardSummary;
-		optionSummary: OptionSummary;
-		totalSummary: TotalSummary;
-		chart: ChartPoint[];
-		trades: TradeRow[];
-		transactions: TransactionRow[];
-		horizons: Horizon[];
-	};
 	type DashboardSettings = {
 		taxesEnabled: boolean;
 		shortTermTaxRate: number;
@@ -186,6 +24,11 @@
 		tasks: string[];
 	};
 
+	// Column order: the sales shifted later, then earlier.
+	const directions = [
+		{ sign: '+', key: 'later' },
+		{ sign: '-', key: 'earlier' },
+	] as const;
 	const chartWidth = 1080;
 	const chartHeight = 360;
 	const chartPad = { top: 26, right: 88, bottom: 48, left: 18 };
@@ -953,11 +796,10 @@
 							<th class="number">Fees</th>
 							<th class="number">Amount</th>
 							<th class="number">Outcome</th>
-							{#each dashboard.horizons as horizon}
-								<th class="number">+{horizon.label}</th>
-							{/each}
-							{#each dashboard.horizons as horizon}
-								<th class="number">-{horizon.label}</th>
+							{#each directions as direction}
+								{#each dashboard.horizons as horizon}
+									<th class="number">{direction.sign}{horizon.label}</th>
+								{/each}
 							{/each}
 						</tr>
 					</thead>
@@ -1002,23 +844,16 @@
 										<span class="short-term-marker" title="short term gains">💥</span>
 									{/if}
 								</td>
-								{#each dashboard.horizons as horizon}
-									{@const metric = analysis?.later[horizon.key] ?? null}
-									<td class={metricClass(metric?.returnPct)} title={metricTitle(metric)}>
-										{formatMetric(metric)}
-										{#if metric?.shortTermGain}
-											<span class="short-term-marker" title="short term gains">💥</span>
-										{/if}
-									</td>
-								{/each}
-								{#each dashboard.horizons as horizon}
-									{@const metric = analysis?.earlier[horizon.key] ?? null}
-									<td class={metricClass(metric?.returnPct)} title={metricTitle(metric)}>
-										{formatMetric(metric)}
-										{#if metric?.shortTermGain}
-											<span class="short-term-marker" title="short term gains">💥</span>
-										{/if}
-									</td>
+								{#each directions as direction}
+									{#each dashboard.horizons as horizon}
+										{@const metric = analysis?.[direction.key][horizon.key] ?? null}
+										<td class={metricClass(metric?.returnPct)} title={metricTitle(metric)}>
+											{formatMetric(metric)}
+											{#if metric?.shortTermGain}
+												<span class="short-term-marker" title="short term gains">💥</span>
+											{/if}
+										</td>
+									{/each}
 								{/each}
 							</tr>
 						{/each}
@@ -1052,7 +887,6 @@
 		font-size: 0.78rem;
 		font-weight: 700;
 		text-transform: uppercase;
-		letter-spacing: 0;
 	}
 
 	h1,
@@ -1064,12 +898,10 @@
 	h1 {
 		font-size: clamp(2rem, 5vw, 3.8rem);
 		line-height: 1;
-		letter-spacing: 0;
 	}
 
 	h2 {
 		font-size: 1.05rem;
-		letter-spacing: 0;
 	}
 
 	button {
@@ -1258,13 +1090,7 @@
 		line-height: 1.25;
 	}
 
-	.verdict-grid {
-		display: grid;
-		grid-template-columns: repeat(3, minmax(0, 1fr));
-		gap: 12px;
-		margin-bottom: 14px;
-	}
-
+	.verdict-grid,
 	.option-stats {
 		display: grid;
 		grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -1294,18 +1120,12 @@
 		border-top: 4px solid var(--app-border);
 	}
 
-	.verdict-grid article.positive {
-		border-top-color: var(--app-success);
-	}
-
-	.verdict-grid article.negative {
-		border-top-color: var(--app-danger);
-	}
-
+	.verdict-grid article.positive,
 	.option-stats article.positive {
 		border-top-color: var(--app-success);
 	}
 
+	.verdict-grid article.negative,
 	.option-stats article.negative {
 		border-top-color: var(--app-danger);
 	}
@@ -1323,7 +1143,6 @@
 		margin-top: 14px;
 		font-size: 1.45rem;
 		line-height: 1.15;
-		letter-spacing: 0;
 	}
 
 	.option-stats strong {
@@ -1331,15 +1150,9 @@
 		margin-top: 12px;
 		font-size: 1.25rem;
 		line-height: 1.15;
-		letter-spacing: 0;
 	}
 
-	.verdict-grid p {
-		margin-top: 8px;
-		color: var(--app-muted);
-		line-height: 1.4;
-	}
-
+	.verdict-grid p,
 	.option-stats p {
 		margin-top: 8px;
 		color: var(--app-muted);
@@ -1352,17 +1165,12 @@
 	}
 
 	.return-card {
-		border-color: var(--app-border);
-		background: var(--app-panel);
-		color: var(--app-text);
 		padding: 54px 52px 46px;
 	}
 
 	.return-card h2 {
-		margin: 0;
 		font-size: clamp(2rem, 4vw, 3rem);
 		font-weight: 400;
-		letter-spacing: 0;
 		line-height: 1.1;
 	}
 
@@ -1614,7 +1422,6 @@
 		color: var(--app-muted);
 		font-size: 0.76rem;
 		text-transform: uppercase;
-		letter-spacing: 0;
 	}
 
 	td strong {
@@ -1738,10 +1545,7 @@
 			width: 100%;
 		}
 
-		.verdict-grid {
-			grid-template-columns: 1fr;
-		}
-
+		.verdict-grid,
 		.option-stats {
 			grid-template-columns: 1fr;
 		}
